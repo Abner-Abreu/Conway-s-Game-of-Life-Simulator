@@ -110,20 +110,21 @@ enableWindowsANSI :: IO ()
 enableWindowsANSI = return ()
 
 -- | Render a board as a list of strings with square cells (2 chars wide)
+-- Uses Unicode box-drawing characters for borders
 renderBoard :: ColorConfig -> CellChar -> Board -> [String]
 renderBoard cfg chars board =
   let boardRows = toList board
       w = boardWidth board
-      borderStr = colorize cfg (borderColor cfg) (replicate (w * 2 + 2) (borderChar chars))
+      topBorder    = colorize cfg (borderColor cfg) ("┌" ++ replicate (w * 2) '─' ++ "┐")
+      bottomBorder = colorize cfg (borderColor cfg) ("└" ++ replicate (w * 2) '─' ++ "┘")
+      sideBorder   = colorize cfg (borderColor cfg) "│"
       renderRow row =
-        colorize cfg (borderColor cfg) [borderChar chars] ++
-        concatMap (cellToChar cfg chars) row ++
-        colorize cfg (borderColor cfg) [borderChar chars]
+        sideBorder ++ concatMap (cellToChar cfg chars) row ++ sideBorder
       cellToChar cfg' CellChar{aliveChar} Alive =
         colorize cfg' (aliveColor cfg') [aliveChar, aliveChar]
       cellToChar cfg' CellChar{deadChar} Dead =
         colorize cfg' (deadColor cfg') [deadChar, deadChar]
-  in borderStr : map renderRow boardRows ++ [borderStr]
+  in topBorder : map renderRow boardRows ++ [bottomBorder]
 
 -- | Render using Unicode half-blocks (2 board rows per terminal row)
 renderBoardHalfBlock :: ColorConfig -> CellChar -> Board -> [String]
