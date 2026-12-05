@@ -38,17 +38,8 @@ showCursorCode = "\ESC[?25h"
 colorReset :: String
 colorReset = "\ESC[0m"
 
-colorGreen :: String
-colorGreen = "\ESC[32m"
-
 colorBrightGreen :: String
 colorBrightGreen = "\ESC[92m"
-
-colorRed :: String
-colorRed = "\ESC[31m"
-
-colorBlue :: String
-colorBlue = "\ESC[34m"
 
 colorCyan :: String
 colorCyan = "\ESC[36m"
@@ -59,25 +50,16 @@ colorYellow = "\ESC[33m"
 colorGray :: String
 colorGray = "\ESC[90m"
 
-colorWhite :: String
-colorWhite = "\ESC[97m"
-
-bgBlack :: String
-bgBlack = "\ESC[40m"
-
-bgDarkGray :: String
-bgDarkGray = "\ESC[100m"
-
 -- | Color configuration for rendering
 data ColorConfig = ColorConfig
-  { aliveColor   :: String  -- ANSI code for alive cells
-  , deadColor    :: String  -- ANSI code for dead cells
-  , borderColor  :: String  -- ANSI code for borders
-  , statsColor   :: String  -- ANSI code for statistics
-  , useColor     :: Bool    -- Enable/disable color output
+  { aliveColor   :: String
+  , deadColor    :: String
+  , borderColor  :: String
+  , statsColor   :: String
+  , useColor     :: Bool
   }
 
--- | Default color configuration (green alive, gray dead)
+-- | Default color configuration
 defaultColorConfig :: ColorConfig
 defaultColorConfig = ColorConfig
   { aliveColor  = colorBrightGreen
@@ -87,7 +69,7 @@ defaultColorConfig = ColorConfig
   , useColor    = True
   }
 
--- | No-color configuration (for terminals without ANSI support)
+-- | No-color configuration
 noColorConfig :: ColorConfig
 noColorConfig = ColorConfig
   { aliveColor  = ""
@@ -104,32 +86,34 @@ data CellChar = CellChar
   , borderChar :: Char
   }
 
--- | Default ASCII characters for rendering (rectangular cells).
+-- | Default ASCII characters
 defaultCellChar :: CellChar
 defaultCellChar = CellChar '█' ' ' '·'
 
--- | Square cell characters (each cell = 2 chars wide).
+-- | Square cell characters (each cell = 2 chars wide)
 squareCellChar :: CellChar
 squareCellChar = CellChar '█' ' ' '·'
 
--- | Half-block cell characters (uses upper ▀ and lower ▄ half blocks).
+-- | Half-block cell characters
 halfBlockCellChar :: CellChar
 halfBlockCellChar = CellChar '█' ' ' '·'
 
--- | Apply color if enabled, otherwise return plain string.
+-- | Apply color if enabled
 colorize :: ColorConfig -> String -> String -> String
 colorize cfg colorCode str =
   if useColor cfg
     then colorCode ++ str ++ colorReset
     else str
 
--- | Render a board as a list of strings (one per row) with square cells.
--- Each cell is rendered as 2 characters wide for square appearance.
+-- | Enable ANSI (no-op - requires terminal with ANSI support)
+enableWindowsANSI :: IO ()
+enableWindowsANSI = return ()
+
+-- | Render a board as a list of strings with square cells (2 chars wide)
 renderBoard :: ColorConfig -> CellChar -> Board -> [String]
 renderBoard cfg chars board =
   let boardRows = toList board
       w = boardWidth board
-      -- Double width for square cells + borders
       borderStr = colorize cfg (borderColor cfg) (replicate (w * 2 + 2) (borderChar chars))
       renderRow row =
         colorize cfg (borderColor cfg) [borderChar chars] ++
@@ -141,23 +125,18 @@ renderBoard cfg chars board =
         colorize cfg' (deadColor cfg') [deadChar, deadChar]
   in borderStr : map renderRow boardRows ++ [borderStr]
 
--- | Render using Unicode half-blocks for true square cells.
--- Packs 2 board rows into 1 terminal row using ▀ (upper) and ▄ (lower) half blocks.
+-- | Render using Unicode half-blocks (2 board rows per terminal row)
 renderBoardHalfBlock :: ColorConfig -> CellChar -> Board -> [String]
-renderBoardHalfBlock cfg chars board =
+renderBoardHalfBlock cfg _chars board =
   let boardRows = toList board
       w = boardWidth board
-      h = boardHeight board
-      -- Border pieces
       topBorder    = colorize cfg (borderColor cfg) ("┌" ++ replicate (w * 2) '─' ++ "┐")
       bottomBorder = colorize cfg (borderColor cfg) ("└" ++ replicate (w * 2) '─' ++ "┘")
       sideBorder   = colorize cfg (borderColor cfg) "│"
-      -- Half-block characters
       fullBlock  = colorize cfg (aliveColor cfg) "██"
       upperHalf  = colorize cfg (aliveColor cfg) "▀▀"
       lowerHalf  = colorize cfg (aliveColor cfg) "▄▄"
       emptyBlock = colorize cfg (deadColor cfg) "  "
-      -- Render a pair of rows
       renderRowPair (row1, row2) =
         sideBorder ++ concatMap (halfBlockPair cfg) (zip row1 row2) ++ sideBorder
       halfBlockPair cfg' (c1, c2) =
@@ -166,14 +145,13 @@ renderBoardHalfBlock cfg chars board =
           (Alive, Dead)  -> upperHalf
           (Dead, Alive)  -> lowerHalf
           (Dead, Dead)   -> emptyBlock
-      -- Handle odd number of rows by pairing last row with empty row
       pairRows [] = []
       pairRows [r] = [(r, replicate w Dead)]
       pairRows (r1:r2:rs) = (r1, r2) : pairRows rs
       rowPairs = pairRows boardRows
   in topBorder : map renderRowPair rowPairs ++ [bottomBorder]
 
--- | Render a board with statistics.
+-- | Render board with statistics
 renderBoardWithStats :: ColorConfig -> CellChar -> Board -> Maybe PopulationStats -> [String]
 renderBoardWithStats cfg chars board mStats =
   let boardLines = renderBoard cfg chars board
@@ -182,7 +160,7 @@ renderBoardWithStats cfg chars board mStats =
         Just stats -> ["", colorize cfg (statsColor cfg) (formatStats stats)]
   in boardLines ++ statsLines
 
--- | Render using half-blocks with statistics.
+-- | Render half-block board with statistics
 renderBoardWithStatsHalfBlock :: ColorConfig -> CellChar -> Board -> Maybe PopulationStats -> [String]
 renderBoardWithStatsHalfBlock cfg chars board mStats =
   let boardLines = renderBoardHalfBlock cfg chars board
@@ -191,25 +169,27 @@ renderBoardWithStatsHalfBlock cfg chars board mStats =
         Just stats -> ["", colorize cfg (statsColor cfg) (formatStats stats)]
   in boardLines ++ statsLines
 
--- | Clear the terminal screen and move cursor to home position.
+-- | Clear screen and home cursor
 clearScreenAndHome :: IO ()
 clearScreenAndHome = do
   putStr clearScreenCode
   putStr cursorHomeCode
   hFlush stdout
 
--- | Render a frame to the terminal with optional statistics.
+-- | Render a frame
 renderFrame :: ColorConfig -> CellChar -> Board -> Maybe PopulationStats -> Bool -> IO ()
 renderFrame cfg chars board mStats useHalfBlocks = do
+  clearScreenAndHome
   let lines = if useHalfBlocks
         then renderBoardWithStatsHalfBlock cfg chars board mStats
         else renderBoardWithStats cfg chars board mStats
-  clearScreenAndHome
   mapM_ putStrLn lines
+  hFlush stdout
 
--- | Animate a sequence of boards in the terminal.
+-- | Animate a sequence of boards
 animate :: Int -> ColorConfig -> CellChar -> [Board] -> [PopulationStats] -> Bool -> IO ()
 animate delayMs cfg chars boards stats useHalfBlocks = do
+  enableWindowsANSI
   putStr hideCursorCode
   hFlush stdout
   mapM_ (\(board, stat) -> do
