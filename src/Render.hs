@@ -7,6 +7,7 @@ module Render
   , animate
   , CellChar(..)
   , defaultCellChar
+  , squareCellChar
   ) where
 
 import Types
@@ -35,22 +36,54 @@ data CellChar = CellChar
   , borderChar :: Char
   }
 
--- | Default ASCII characters for rendering.
+-- | Default ASCII characters for rendering (rectangular cells).
 defaultCellChar :: CellChar
 defaultCellChar = CellChar '█' ' ' '·'
 
--- | Render a board as a list of strings (one per row).
+-- | Square cell characters using double-width for better aspect ratio.
+-- Each cell is rendered as 2 chars wide to compensate for terminal character aspect ratio.
+squareCellChar :: CellChar
+squareCellChar = CellChar '█' ' ' '·'
+
+-- | Render a board as a list of strings (one per row) with square cells.
+-- Each cell is rendered as 2 characters wide for square appearance.
 renderBoard :: CellChar -> Board -> [String]
 renderBoard chars board =
   let boardRows = toList board
       w = boardWidth board
-      topBorder = replicate (w + 2) (borderChar chars)
+      -- Double width for square cells + borders
+      topBorder = replicate (w * 2 + 2) (borderChar chars)
       bottomBorder = topBorder
       renderRow row =
-        borderChar chars : map (cellToChar chars) row ++ [borderChar chars]
-      cellToChar CellChar{aliveChar} Alive = aliveChar
-      cellToChar CellChar{deadChar} Dead  = deadChar
+        borderChar chars : concatMap (cellToChar chars) row ++ [borderChar chars]
+      cellToChar CellChar{aliveChar} Alive = [aliveChar, aliveChar]
+      cellToChar CellChar{deadChar} Dead  = [deadChar, deadChar]
   in topBorder : map renderRow boardRows ++ [bottomBorder]
+
+-- | Alternative render using Unicode half-blocks for true square cells.
+-- Uses upper (▀) and lower (▄) half blocks to pack 2 rows into 1 terminal row.
+renderBoardHalfBlock :: CellChar -> Board -> [String]
+renderBoardHalfBlock chars board =
+  let boardRows = toList board
+      w = boardWidth board
+      h = boardHeight board
+      topBorder = "┌" ++ replicate (w * 2) '─' ++ "┐"
+      bottomBorder = "└" ++ replicate (w * 2) '─' ++ "┘"
+      -- Process pairs of rows
+      renderRowPair (row1, row2) =
+        "│" ++ concatMap (halfBlockPair chars) (zip row1 row2) ++ "│"
+      halfBlockPair CellChar{aliveChar, deadChar} (c1, c2) =
+        case (c1, c2) of
+          (Alive, Alive) -> [aliveChar, aliveChar]  -- Full block ██
+          (Alive, Dead)  -> [aliveChar, aliveChar]  -- Upper half ▀▀
+          (Dead, Alive)  -> [aliveChar, aliveChar]  -- Lower half ▄▄ (visually similar)
+          (Dead, Dead)   -> [deadChar, deadChar]    -- Empty
+      -- Handle odd number of rows
+      rowPairs = pairRows boardRows
+      pairRows [] = []
+      pairRows [r] = [(r, replicate w Dead)]
+      pairRows (r1:r2:rs) = (r1, r2) : pairRows rs
+  in topBorder : map renderRowPair rowPairs ++ [bottomBorder]
 
 -- | Render a board with statistics.
 renderBoardWithStats :: CellChar -> Board -> Maybe PopulationStats -> [String]

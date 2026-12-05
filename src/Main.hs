@@ -75,8 +75,8 @@ runSimulation Config{..} = do
   let allGenerations = evolve cfgGenerations initialBoard
       allStats = statsHistory allGenerations
 
-  -- Animate
-  animate cfgDelayMs defaultCellChar allGenerations allStats
+  -- Animate with square cells (2 chars wide per cell)
+  animate cfgDelayMs squareCellChar allGenerations allStats
 
   -- Show final statistics
   when cfgShowStats $ do
