@@ -11,6 +11,8 @@ module Types
   , Generation(..)
   , PopulationStats(..)
   , Config(..)
+  , RenderMode(..)
+  , ColorMode(..)
   , defaultConfig
   ) where
 
@@ -58,21 +60,38 @@ data PopulationStats = PopulationStats
   , generationNum  :: Generation
   } deriving (Eq, Show, Generic)
 
+-- | Rendering mode for the simulation.
+data RenderMode
+  = SquareCells    -- ^ 2 chars wide per cell (default)
+  | HalfBlocks     -- ^ Unicode half-blocks (2 rows per terminal row)
+  deriving (Eq, Show, Generic)
+
+-- | Color mode for the simulation.
+data ColorMode
+  = ColorOn        -- ^ Enable ANSI colors
+  | ColorOff       -- ^ Disable colors
+  | ColorAuto      -- ^ Auto-detect (default)
+  deriving (Eq, Show, Generic)
+
 -- | Configuration for the simulation.
 data Config = Config
-  { cfgDimensions :: Dimensions
-  , cfgGenerations :: Int
-  , cfgDelayMs     :: Int
-  , cfgPattern     :: Pattern
-  , cfgShowStats   :: Bool
+  { cfgDimensions   :: Dimensions
+  , cfgGenerations  :: Int
+  , cfgDelayMs      :: Int
+  , cfgPattern      :: Pattern
+  , cfgShowStats    :: Bool
+  , cfgRenderMode   :: RenderMode
+  , cfgColorMode    :: ColorMode
   } deriving (Eq, Show, Generic)
 
 -- | Default configuration for the simulation.
 defaultConfig :: Config
 defaultConfig = Config
-  { cfgDimensions = Dimensions 40 20
+  { cfgDimensions  = Dimensions 40 20
   , cfgGenerations = 100
-  , cfgDelayMs = 100
-  , cfgPattern = Glider
-  , cfgShowStats = True
+  , cfgDelayMs     = 100
+  , cfgPattern     = Glider
+  , cfgShowStats   = True
+  , cfgRenderMode  = SquareCells
+  , cfgColorMode   = ColorAuto
   }
